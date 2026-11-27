@@ -21,7 +21,10 @@ HidSharp) e não instala serviço nem driver. Interface em português.
 Pré-requisitos: Windows 10/11 x64. Nenhum runtime extra. O Armoury Crate / LightingService precisam
 estar **parados** (eles disputam o mesmo dispositivo HID e sobrescrevem os comandos).
 
-**Com o instalador (recomendado):** execute `installer\output\TufLc3Control-Setup-0.1.0.exe`. Ele instala por
+Downloads prontos (instalador e exe portátil): https://github.com/MrKitanoX/tuf-lc3-control/releases
+
+**Com o instalador (recomendado):** execute `TufLc3Control-Setup-0.1.0.exe` (na página de releases ou gerado em
+`installer\output\`). Ele instala por
 usuário em `%LOCALAPPDATA%\Programs\TufLc3Control` sem pedir administrador (há opção "para todos os usuários"),
 cria o atalho no menu Iniciar, oferece **Iniciar com o Windows** (marcado) e atalho na área de trabalho (desmarcado),
 fecha uma instância aberta antes de atualizar e abre o app ao terminar. A desinstalação (Configurações › Aplicativos)
