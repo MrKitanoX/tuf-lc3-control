@@ -23,6 +23,8 @@ public sealed class AppSettings
     public string FanColor { get; set; } = "#FF3C00";
     public int FanBrightness { get; set; } = 100;
     public bool FansAutoApply { get; set; } = false;
+    /// <summary>Modo das fans: false = efeito gravado no controlador, true = multicor animado pelo app.</summary>
+    public bool? FanUseMulti { get; set; }
 
     // Efeitos multicor (modo direto, calculados pelo app)
     public MultiEffect MultiEffect { get; set; } = MultiEffect.Wave;
@@ -51,6 +53,11 @@ public sealed class AppSettings
     public bool OverlayDate { get; set; } = false;
     /// <summary>Rotacao do quadro final em graus (0, 90, 180, 270), para coolers montados girados.</summary>
     public int LcdRotation { get; set; } = 0;
+    /// <summary>
+    /// Orientacao fisica do cooler (0/90/180/270): aplicada SO ao quadro enviado ao LCD, para a previa mostrar
+    /// a imagem exatamente como aparece no cooler. No TUF LC III testado o painel precisa de 180.
+    /// </summary>
+    public int? LcdMountRotation { get; set; }
     public bool LcdFlipHorizontal { get; set; } = false;
     public bool LcdFlipVertical { get; set; } = false;
     public OverlayPosition OverlayPosition { get; set; } = OverlayPosition.Center;
@@ -80,8 +87,11 @@ public sealed class AppSettings
             }
         }
         catch { /* arquivo corrompido: volta ao padrao */ }
-        return new AppSettings();
+        // instalacao nova: o painel do TUF LC III aparece invertido sem a correcao de 180 graus
+        return new AppSettings { LcdMountRotation = 180, FanUseMulti = false };
     }
+
+    static int NormRotation(int r) => ((r % 360) + 360) % 360 / 90 * 90;
 
     public void Save()
     {
@@ -105,7 +115,16 @@ public sealed class AppSettings
         LcdZoom = Math.Clamp(LcdZoom, 10, 400);
         LcdOffsetX = Math.Clamp(LcdOffsetX, -320, 320);
         LcdOffsetY = Math.Clamp(LcdOffsetY, -320, 320);
-        LcdRotation = ((LcdRotation % 360) + 360) % 360 / 90 * 90;
+        LcdRotation = NormRotation(LcdRotation);
+        if (LcdMountRotation == null)
+        {
+            // versao 0.1: a "rotacao" girava tambem a previa. Ela vira a orientacao do cooler (o LCD continua
+            // mostrando exatamente o mesmo) e a previa passa a mostrar a imagem como no cooler.
+            LcdMountRotation = LcdRotation;
+            LcdRotation = 0;
+        }
+        LcdMountRotation = NormRotation(LcdMountRotation.Value);
+        FanUseMulti ??= MultiAutoStart;
         FanHeaders ??= new[] { 0, 1, 2 };
         MultiSpeed = Math.Clamp(MultiSpeed, 1, 100);
         LedsPerHeader = Math.Clamp(LedsPerHeader, 1, 240);

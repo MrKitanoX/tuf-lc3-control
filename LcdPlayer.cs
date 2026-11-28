@@ -6,8 +6,10 @@ using TufLc3Control.Sensors;
 
 namespace TufLc3Control;
 
+/// <param name="Transform">Rotacao/espelho escolhidos pelo usuario (aparecem tambem na previa).</param>
+/// <param name="MountRotation">Orientacao fisica do cooler, aplicada so ao quadro enviado ao LCD.</param>
 public sealed record LcdPlayOptions(int StaticRefreshMs, int JpegQuality, int MaxPackets, int MaxGifFps,
-    OverlayStyle? Overlay, FrameTransform Transform);
+    OverlayStyle? Overlay, FrameTransform Transform, int MountRotation = 0);
 
 /// <summary>
 /// Thread que envia quadros ao LCD continuamente: imagem estatica reenviada a cada N ms (o painel volta
@@ -74,7 +76,8 @@ public sealed class LcdPlayer : IDisposable
         var cache = new Dictionary<(int, string), byte[]>();
         string lastKey = "";
         string lastTemp = "";
-        bool needsScratch = opt.Overlay != null || !opt.Transform.IsIdentity;
+        var mount = new FrameTransform(opt.MountRotation, false, false);
+        bool needsScratch = opt.Overlay != null || !opt.Transform.IsIdentity || !mount.IsIdentity;
         Bitmap? scratch = needsScratch ? new Bitmap(Lc3Lcd.Width, Lc3Lcd.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb) : null;
         if (opt.Overlay is { ShowTemperature: true }) _temp ??= new CpuTemperature();
         int idx = 0, misses = 0;
@@ -117,6 +120,7 @@ public sealed class LcdPlayer : IDisposable
                         using (var g = Graphics.FromImage(scratch)) g.DrawImageUnscaled(src, 0, 0);
                         if (text != null) FrameEncoder.DrawOverlay(scratch, text, opt.Overlay!);
                         opt.Transform.Apply(scratch);
+                        mount.Apply(scratch);
                         src = scratch;
                     }
                     jpeg = FrameEncoder.EncodeToFit(src, opt.JpegQuality, opt.MaxPackets, out int q);

@@ -211,7 +211,7 @@ public sealed class DeviceHub : IDisposable
         catch (Exception ex) { return "não foi possível carregar a imagem: " + ex.Message; }
 
         var opt = new LcdPlayOptions(Settings.StaticRefreshMs, Settings.JpegQuality, Settings.MaxPackets,
-            Settings.MaxGifFps, OverlayStyleFromSettings(), TransformFromSettings());
+            Settings.MaxGifFps, OverlayStyleFromSettings(), TransformFromSettings(), Settings.LcdMountRotation ?? 0);
         Player.Start(content, opt);
         Notify("Exibição no LCD iniciada.");
         return null;

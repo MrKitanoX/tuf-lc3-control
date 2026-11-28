@@ -23,7 +23,7 @@ public sealed class ModernCheck : CheckBox
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Parent?.BackColor ?? Theme.Card);
+        g.Clear(Theme.BackOf(this));
         var box = new RectangleF(1, (Height - 16) / 2f, 16, 16);
         using (var path = Theme.RoundedRect(box, 3.5f))
         {
@@ -64,7 +64,7 @@ public sealed class ModernDropdown : Control
     public ModernDropdown(int width, params object[] items)
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-        Width = width; Height = 30; Cursor = Cursors.Hand; Font = Theme.Base; Margin = new Padding(3, 3, 8, 3); TabStop = true;
+        Width = width; Height = 36; Cursor = Cursors.Hand; Font = Theme.Base; Margin = new Padding(0, 2, 8, 2); TabStop = true;
         _items.AddRange(items);
         _menu.Closed += (_, _) => Invalidate();
     }
@@ -87,12 +87,12 @@ public sealed class ModernDropdown : Control
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Parent?.BackColor ?? Theme.Card);
-        using (var path = Theme.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 5))
+        g.Clear(Theme.BackOf(this));
+        using (var path = Theme.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 8))
         {
-            using var fill = new SolidBrush(_hover || _menu.Visible ? Color.FromArgb(56, 56, 70) : Theme.Input);
+            using var fill = new SolidBrush(_hover || _menu.Visible ? Theme.InputHover : Theme.Input);
             g.FillPath(fill, path);
-            using var pen = new Pen(Focused || _menu.Visible ? Theme.Accent : Theme.InputBorder);
+            using var pen = new Pen(_menu.Visible ? Theme.Accent : Theme.Input);
             g.DrawPath(pen, path);
         }
         string text = SelectedItem?.ToString() ?? "";
@@ -194,7 +194,7 @@ public sealed class ModernStepper : Control
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         _min = min; _max = max; _inc = increment; _value = Math.Clamp(value, min, max);
-        Width = width; Height = 30; Font = Theme.Base; Margin = new Padding(3, 3, 8, 3); TabStop = true;
+        Width = width; Height = 34; Font = Theme.Base; Margin = new Padding(0, 2, 8, 2); TabStop = true;
         _repeat.Tick += (_, _) => Value += _repeatDir * _inc;
     }
 
@@ -204,18 +204,20 @@ public sealed class ModernStepper : Control
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Parent?.BackColor ?? Theme.Card);
-        using (var path = Theme.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 5))
+        g.Clear(Theme.BackOf(this));
+        using (var path = Theme.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 8))
         {
             using var fill = new SolidBrush(Theme.Input);
             g.FillPath(fill, path);
-            using var pen = new Pen(Focused ? Theme.Accent : Theme.InputBorder);
+            using var pen = new Pen(Focused ? Theme.Accent : Theme.Input);
             g.DrawPath(pen, path);
         }
         if (_hoverZone != 0)
         {
-            using var hb = new SolidBrush(Color.FromArgb(62, 62, 78));
-            g.FillRectangle(hb, _hoverZone == 1 ? new Rectangle(1, 1, Btn, Height - 2) : new Rectangle(Width - Btn - 1, 1, Btn, Height - 2));
+            using var hb = new SolidBrush(Theme.InputHover);
+            var hr = _hoverZone == 1 ? new RectangleF(3, 3, Btn - 4, Height - 6) : new RectangleF(Width - Btn + 1, 3, Btn - 4, Height - 6);
+            using var hp = Theme.RoundedRect(hr, 6);
+            g.FillPath(hb, hp);
         }
         using var sign = new Pen(Theme.Text, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         float cy = Height / 2f;

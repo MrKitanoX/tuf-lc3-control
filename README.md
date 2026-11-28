@@ -23,13 +23,13 @@ estar **parados** (eles disputam o mesmo dispositivo HID e sobrescrevem os coman
 
 Downloads prontos (instalador e exe portátil): https://github.com/MrKitanoX/tuf-lc3-control/releases
 
-**Com o instalador (recomendado):** execute `TufLc3Control-Setup-0.1.0.exe` (na página de releases ou gerado em
+**Com o instalador (recomendado):** execute `TufLc3Control-Setup-0.2.0.exe` (na página de releases ou gerado em
 `installer\output\`). Ele instala por
 usuário em `%LOCALAPPDATA%\Programs\TufLc3Control` sem pedir administrador (há opção "para todos os usuários"),
 cria o atalho no menu Iniciar, oferece **Iniciar com o Windows** (marcado) e atalho na área de trabalho (desmarcado),
 fecha uma instância aberta antes de atualizar e abre o app ao terminar. A desinstalação (Configurações › Aplicativos)
 fecha o app, remove a entrada de inicialização e pergunta se apaga as configurações em `%APPDATA%\TufLc3Control`.
-Instalação silenciosa: `TufLc3Control-Setup-0.1.0.exe /VERYSILENT /NORESTART` (`/TASKS=` para não criar a entrada
+Instalação silenciosa: `TufLc3Control-Setup-0.2.0.exe /VERYSILENT /NORESTART` (`/TASKS=` para não criar a entrada
 de inicialização). Para gerar o instalador: `installer\build-installer.ps1` (precisa do Inno Setup 6:
 `winget install --id JRSoftware.InnoSetup --scope user`).
 
@@ -50,17 +50,25 @@ As configurações ficam em `%APPDATA%\TufLc3Control\settings.json`.
 
 ## Uso
 
-### Aba Fans ARGB
+A janela tem três páginas na barra lateral (Fans ARGB, LCD, Geral). Em Fans e LCD a coluna da direita fica fixa com a
+**prévia** (anel de LEDs animado / imagem do LCD) e os botões de ação; a coluna da esquerda tem os ajustes em cartões, e
+as linhas que não se aplicam ao modo atual ficam escondidas. Passe o mouse sobre um rótulo com a marquinha "i" para ver
+a dica; ela some ao tirar o mouse.
+
+### Fans ARGB
+
+No topo escolha o modo: **Efeito do controlador** (gravado no chip da placa, funciona com o app fechado) ou
+**Multicor (app)** (várias cores animadas pelo app).
 
 | Controle | O que faz |
 |---|---|
-| Headers ARGB | Quais headers da placa recebem o efeito (a TUF B850-E expõe 3; as fans do cooler ficam no(s) header(s) onde foram ligadas). Deixe todos marcados se não souber. |
+| Headers | Quais headers da placa recebem o efeito (a TUF B850-E expõe 3; as fans do cooler ficam no(s) header(s) onde foram ligadas). Deixe todos marcados se não souber. |
+| Brilho | Escala as cores (0 a 100 %). Nos efeitos do controlador sem cor (arco-íris, ciclo) o protocolo não tem brilho. |
 | Efeito | Desligado, cor estática, respiração, piscar, ciclo de cores, arco-íris, perseguição, onda etc. (lista do firmware Aura). |
-| Cor | Clique no quadrado ou nos presets. Só vale para efeitos "com cor". |
-| Brilho | Escala a cor (0 a 100 %). Efeitos sem cor (arco-íris, ciclo) não têm brilho neste protocolo. |
-| Aplicar agora | Envia ao controlador. Vale até a placa desligar da energia. |
-| Aplicar e salvar no controlador | Envia **e grava na flash** do chip Aura (comando commit). O efeito continua após reiniciar e com o app fechado. |
-| Reaplicar ao iniciar | O app reenvia o efeito salvo nas configurações sempre que abre. |
+| Cor | Clique no retângulo ou numa bolinha. Só aparece para efeitos "com cor". |
+| Aplicar | Envia ao controlador. Vale até a placa desligar da energia. |
+| Salvar no controlador | Envia **e grava na flash** do chip Aura (comando commit). O efeito continua após reiniciar e com o app fechado. |
+| Aplicar ao abrir o app | Reenvia o efeito (ou inicia o multicor, conforme o modo) sempre que o app abre. |
 
 **Efeito multicor (calculado pelo app).** O chip Aura só grava efeitos de uma cor por header, então as animações
 com várias cores são calculadas pelo app e enviadas LED a LED em **modo direto** (~20 quadros/s), e só existem enquanto
@@ -70,26 +78,32 @@ Armoury), com 1 a 8 cores, velocidade e "LEDs por header" (quantas LEDs o app an
 header; aumente se parte das fans ficar apagada, diminua se o efeito "passar" das fans). "Parar" reenvia o efeito de cor
 única do controlador; ao sair do app o mesmo acontece, para as fans não ficarem paradas no último quadro.
 
-### Aba LCD
+### LCD
+
+A **prévia mostra a imagem exatamente como aparece no cooler**. Se o cooler mostrar a imagem girada em relação à
+prévia, ajuste **Tela › Orientação** (0°, 90°, 180°, 270°): ela corrige a montagem física e vale só para o que é enviado
+ao LCD, sem girar a prévia. No TUF LC III testado o painel precisa de **180°**, que é o padrão numa instalação nova.
+Ao atualizar da versão 0.1, a antiga "Rotação" vira essa orientação automaticamente (o cooler continua mostrando o
+mesmo e a prévia passa a ficar em pé).
 
 | Controle | O que faz |
 |---|---|
-| Brilho do LCD | 0 a 100 %, aplicado ao soltar o controle. Também é reaplicado quando o cooler reconecta. |
+| Brilho | 0 a 100 %, aplicado ao soltar o controle. Também é reaplicado quando o cooler reconecta. |
+| Orientação | Correção da montagem do cooler, aplicada só ao quadro enviado (ver acima). |
 | Imagem ou GIF | PNG/JPG/BMP/GIF. GIF animado é tocado quadro a quadro com os atrasos do arquivo (até 400 quadros, limitado por "fps máx. GIF"). |
 | Ajuste / fundo | Preencher (corta bordas), caber inteira (bordas na cor de fundo) ou esticar; cor de fundo. |
 | Zoom e posição | Zoom da imagem (10 a 400 %) sobre o ajuste escolhido e deslocamento X/Y em pixels. |
-| Rotação | Gira o quadro final (0°, 90°, 180°, 270°) e/ou espelha horizontal/vertical, texto incluído. Para coolers montados de lado ou invertidos. |
+| Girar / Espelhar | Gira o conteúdo (0°, 90°, 180°, 270°) e/ou espelha horizontal/vertical, texto incluído. Aparece na prévia. |
 | Tamanhos / Posição do texto | Tamanho de fonte separado para relógio, data e temperatura; posição (centro/acima/abaixo) mais deslocamento fino X/Y e cor. |
 | Texto sobre a imagem | Relógio do sistema (HH:mm, opcionalmente com segundos), data (ex.: "sex, 27/11") e temperatura da CPU (com rótulo "CPU"), em qualquer combinação; posição, tamanho e cor configuráveis. Funciona sem imagem (fundo liso). Com segundos, o reenvio é limitado a 1 s para o relógio não atrasar. |
 | Avançado | Reenvio da imagem estática (ms), qualidade JPEG inicial, máximo de pacotes por quadro, fps máximo de GIF. |
 | Exibir no LCD / Parar | Inicia ou para a thread que envia quadros. "Exibir ao iniciar o app" liga sozinho na abertura. |
 
-A prévia mostra o quadro 320×320 como será enviado (com a temperatura de exemplo "47°C" se o overlay estiver ligado).
-Passe o mouse sobre qualquer opção (ou sobre o rótulo com a marquinha "i") para ver uma dica do que ela faz; a dica
-some ao tirar o mouse. Os ajustes avançados do LCD (reenvio, qualidade JPEG, máx. pacotes, fps de GIF) ficam na aba Geral.
+A prévia usa a temperatura de exemplo "47°C" quando o texto de temperatura está ligado. Os ajustes avançados do LCD
+(reenvio, qualidade JPEG, máx. pacotes, fps de GIF) ficam na página Geral.
 
-A interface usa tema escuro com navegação lateral (Fans ARGB / LCD / Geral), cartões por assunto e controles desenhados
-pelo próprio app (caixas de seleção, menus, contadores, slider, botões), com barra de título escura no Windows 11.
+A interface usa tema escuro com fontes Segoe UI Variable e ícones Segoe Fluent (Windows 11), cartões arredondados,
+chaves liga/desliga, seletores segmentados e botões desenhados pelo próprio app, com barra de título escura.
 
 **Temperatura da CPU** usa a LibreHardwareMonitorLib, que só lê sensores da CPU com privilégios de
 administrador (precisa carregar o driver ring0). Sem admin o sensor `Core (Tctl/Tdie)` aparece mas devolve 0,

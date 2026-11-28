@@ -3,7 +3,7 @@
 ; Instala por usuario (sem UAC) em %LOCALAPPDATA%\Programs\TufLc3Control; o usuario pode escolher "para todos" no dialogo.
 
 #define MyAppName "TUF LC III Control"
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "0.2.0"
 #define MyAppExeName "TufLc3Control.exe"
 #define MyAppPublisher "tuf-lc3-control"
 #define SourceDir "..\publish"

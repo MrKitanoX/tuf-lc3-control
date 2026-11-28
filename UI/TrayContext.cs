@@ -18,6 +18,7 @@ public sealed class TrayContext : ApplicationContext
         _hub = new DeviceHub(settings);
         _form = new MainForm(_hub, this);
         _ = _form.Handle; // garante handle para BeginInvoke a partir de outras threads
+        Log.Write("janela montada");
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir painel", null, (_, _) => ShowForm());
@@ -53,8 +54,9 @@ public sealed class TrayContext : ApplicationContext
         RunBackground(() =>
         {
             _hub.ConnectMissing();
-            if (_settings.FansAutoApply) _hub.ApplyFans(false);
-            if (_settings.MultiAutoStart) _hub.StartMultiFans();
+            // so o modo de fans escolhido age ao abrir: efeito do controlador ou multicor
+            if (_settings.FanUseMulti == true) { if (_settings.MultiAutoStart) _hub.StartMultiFans(); }
+            else if (_settings.FansAutoApply) _hub.ApplyFans(false);
             if (_settings.LcdAutoStart) _hub.StartLcd();
         });
     }
