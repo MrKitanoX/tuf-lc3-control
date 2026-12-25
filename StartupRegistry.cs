@@ -2,7 +2,7 @@ using Microsoft.Win32;
 
 namespace TufLc3Control;
 
-/// <summary>Inicio com o Windows pela chave Run do usuario atual (sem servico, sem tarefa agendada).</summary>
+/// <summary>Inicio com o Windows pela chave Run do usuario atual, sem elevacao (ver <see cref="StartupTask"/>).</summary>
 public static class StartupRegistry
 {
     const string KeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";

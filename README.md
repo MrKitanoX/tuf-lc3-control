@@ -6,7 +6,7 @@ numa placa **ASUS TUF Gaming B850-E WiFi**:
 1. **Fans ARGB**: cor, efeito e brilho dos headers ARGB da placa-mãe (controlador "AURA LED Controller",
    USB `0B05:19AF`), com gravação na memória do chip para o efeito persistir sem o app e após reiniciar.
 2. **LCD de 2,8"** do cooler (USB `0B05:1C7B`): brilho, imagem estática, GIF animado e, opcionalmente,
-   temperatura da CPU sobreposta.
+   temperatura da CPU sobreposta (precisa do driver PawnIO e do app como administrador).
 
 Fica na bandeja do sistema, inicia minimizado, usa um único `.exe` self-contained (.NET 8, WinForms,
 HidSharp) e não instala serviço nem driver. Interface em português.
@@ -23,13 +23,13 @@ estar **parados** (eles disputam o mesmo dispositivo HID e sobrescrevem os coman
 
 Downloads prontos (instalador e exe portátil): https://github.com/MrKitanoX/tuf-lc3-control/releases
 
-**Com o instalador (recomendado):** execute `TufLc3Control-Setup-0.2.0.exe` (na página de releases ou gerado em
+**Com o instalador (recomendado):** execute `TufLc3Control-Setup-0.2.1.exe` (na página de releases ou gerado em
 `installer\output\`). Ele instala por
 usuário em `%LOCALAPPDATA%\Programs\TufLc3Control` sem pedir administrador (há opção "para todos os usuários"),
 cria o atalho no menu Iniciar, oferece **Iniciar com o Windows** (marcado) e atalho na área de trabalho (desmarcado),
 fecha uma instância aberta antes de atualizar e abre o app ao terminar. A desinstalação (Configurações › Aplicativos)
 fecha o app, remove a entrada de inicialização e pergunta se apaga as configurações em `%APPDATA%\TufLc3Control`.
-Instalação silenciosa: `TufLc3Control-Setup-0.2.0.exe /VERYSILENT /NORESTART` (`/TASKS=` para não criar a entrada
+Instalação silenciosa: `TufLc3Control-Setup-0.2.1.exe /VERYSILENT /NORESTART` (`/TASKS=` para não criar a entrada
 de inicialização). Para gerar o instalador: `installer\build-installer.ps1` (precisa do Inno Setup 6:
 `winget install --id JRSoftware.InnoSetup --scope user`).
 
@@ -105,11 +105,17 @@ A prévia usa a temperatura de exemplo "47°C" quando o texto de temperatura est
 A interface usa tema escuro com fontes Segoe UI Variable e ícones Segoe Fluent (Windows 11), cartões arredondados,
 chaves liga/desliga, seletores segmentados e botões desenhados pelo próprio app, com barra de título escura.
 
-**Temperatura da CPU** usa a LibreHardwareMonitorLib, que só lê sensores da CPU com privilégios de
-administrador (precisa carregar o driver ring0). Sem admin o sensor `Core (Tctl/Tdie)` aparece mas devolve 0,
-o overlay mostra `--°C` e a aba LCD indica o motivo (testado: sem admin = 0, tratado como indisponível).
-Para ter a temperatura no boot sem UAC a cada vez, crie uma tarefa agendada "ao fazer logon, com privilégios
-mais altos" apontando para o exe com `--minimized`, em vez da chave Run.
+**Temperatura da CPU** usa a LibreHardwareMonitorLib e precisa de duas coisas; sem elas o overlay mostra `--°C`, e a
+página LCD indica o que falta e mostra um botão para resolver:
+
+1. **Driver [PawnIO](https://pawnio.eu/)** instalado: `winget install --id namazso.PawnIO --exact`. Até a versão 0.2.0 o
+   app usava o WinRing0, que o Windows Defender hoje marca como vulnerável.
+2. **App como administrador**: botão "Reabrir como administrador" na página LCD.
+
+Para ter a temperatura já no logon, sem UAC a cada vez, ligue **Geral › Iniciar como administrador**. A chave Run é
+trocada por uma tarefa agendada com privilégios mais altos (o UAC aparece só ao ligar ou desligar). Nesse caso prefira
+instalar "para todos os usuários", em Arquivos de Programas: na pasta do usuário, qualquer programa poderia trocar o
+exe e ser aberto como administrador no próximo logon.
 
 ### Linha de comando
 
@@ -124,6 +130,8 @@ TufLc3Control.exe --diag [opções]      modo de teste sem interface; escreve di
    --lcd-brightness N                  brilho 0..100
    --lcd-image caminho [segundos]      envia a imagem uma vez e, se houver segundos, segue reenviando
    --make-icon app.ico                 regenera o ícone
+   --cpu-temp                          só lê a temperatura da CPU (rode como administrador)
+TufLc3Control.exe --quit               fecha o app aberto, mesmo que esteja como administrador
 ```
 
 ## Memória e tamanho
@@ -237,8 +245,10 @@ Devices/AuraMainboard.cs  protocolo Aura USB (OpenRGB)
 Devices/Lc3Lcd.cs         protocolo do LCD (brilho + stream JPEG)
 LcdPlayer.cs              thread de envio de quadros (estático, GIF, overlay)
 Imaging/*.cs              ajuste 320x320, JPEG dentro do limite, GIF, overlay
-Sensors/CpuTemperature.cs LibreHardwareMonitorLib (carregado sob demanda)
+Sensors/CpuTemperature.cs LibreHardwareMonitorLib + PawnIO (carregado sob demanda)
 AppSettings.cs            settings.json em %APPDATA%
-StartupRegistry.cs        chave Run do HKCU
+StartupRegistry.cs        início normal: chave Run do HKCU
+StartupTask.cs            início como administrador: tarefa agendada
+Elevation.cs              consulta de administrador e reabertura com UAC
 Diagnostics.cs            testes por linha de comando
 ```

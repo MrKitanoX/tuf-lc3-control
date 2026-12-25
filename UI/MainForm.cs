@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using TufLc3Control.Devices;
 using TufLc3Control.Imaging;
+using TufLc3Control.Sensors;
 
 namespace TufLc3Control.UI;
 
@@ -59,12 +60,12 @@ public sealed class MainForm : Form
     Row _rowClockSize = null!, _rowDateSize = null!, _rowTempSize = null!, _rowTextPos = null!, _rowTextFine = null!, _rowTextColor = null!;
     RoundedImage _preview = null!;
     Label _lblPlayer = null!;
-    ModernButton _btnLcd = null!;
+    ModernButton _btnLcd = null!, _btnTemp = null!;
     ModernToggle _tglLcdAuto = null!;
 
     // ---- Geral
     ModernStepper _numRefresh = null!, _numQuality = null!, _numPackets = null!, _numFps = null!;
-    ModernToggle _chkStartup = null!, _tglDetails = null!;
+    ModernToggle _chkStartup = null!, _chkStartupAdmin = null!, _tglDetails = null!;
     Label _lblMem = null!, _lblInfo = null!;
 
     readonly System.Windows.Forms.Timer _brightDebounce = new() { Interval = 200 };
@@ -721,7 +722,7 @@ public sealed class MainForm : Form
         _rowTextFine = R("Ajuste fino", Flow(Inline("X"), _numTextX, Inline("Y"), _numTextY), "Desloca o texto em pixels a partir da posição escolhida.");
         _rowTextColor = R("Cor do texto", _swOverlay);
         stack.Controls.Add(Card("Texto sobre a imagem", LeftWidth,
-            R("Mostrar", Flow(_chkClock, _chkSeconds, _chkDate, _chkTemp, _chkOverlayLabel), "Relógio, data e temperatura da CPU desenhados sobre a imagem. A temperatura exige executar o app como administrador."),
+            R("Mostrar", Flow(_chkClock, _chkSeconds, _chkDate, _chkTemp, _chkOverlayLabel), "Relógio, data e temperatura da CPU desenhados sobre a imagem. A temperatura exige o driver PawnIO e o app aberto como administrador."),
             _rowTextPos, _rowClockSize, _rowDateSize, _rowTempSize, _rowTextFine, _rowTextColor));
         return stack;
     }
@@ -743,6 +744,18 @@ public sealed class MainForm : Form
             else StartLcd();
         };
         s.Controls.Add(_btnLcd);
+        _btnTemp = Tip(new ModernButton("Reabrir como administrador", ButtonKind.Secondary) { FixedWidth = RightWidth - 40, Margin = new Padding(0, 4, 0, 4), Visible = false },
+            "A temperatura da CPU só pode ser lida com o driver PawnIO instalado e o app aberto como administrador.");
+        _btnTemp.Click += (_, _) =>
+        {
+            try
+            {
+                if (CpuTemperature.IsDriverInstalled()) _ctx.RestartElevated();
+                else Process.Start(new ProcessStartInfo(CpuTemperature.DriverUrl) { UseShellExecute = true });
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Temperatura da CPU", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        };
+        s.Controls.Add(_btnTemp);
         _tglLcdAuto = new ModernToggle("Exibir ao abrir o app", S.LcdAutoStart) { Margin = new Padding(0, 10, 0, 0) };
         _tglLcdAuto.CheckedChanged += (_, _) => { if (_loading) return; S.LcdAutoStart = _tglLcdAuto.Checked; S.Save(); };
         s.Controls.Add(_tglLcdAuto);
@@ -833,14 +846,18 @@ public sealed class MainForm : Form
         _chkStartup = new ModernToggle("Iniciar com o Windows");
         _chkStartup.CheckedChanged += (_, _) =>
         {
-            if (_loading) return;
-            try { StartupRegistry.SetEnabled(_chkStartup.Checked); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Inicialização", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            if (!_loading) SetStartup(_chkStartup.Checked, _chkStartup.Checked && _chkStartupAdmin.Checked);
+        };
+        _chkStartupAdmin = new ModernToggle("Iniciar como administrador (para a temperatura da CPU)");
+        _chkStartupAdmin.CheckedChanged += (_, _) =>
+        {
+            if (!_loading) SetStartup(_chkStartup.Checked || _chkStartupAdmin.Checked, _chkStartupAdmin.Checked);
         };
         var tglMin = new ModernToggle("Iniciar minimizado na bandeja", S.StartMinimized);
         tglMin.CheckedChanged += (_, _) => { if (_loading) return; S.StartMinimized = tglMin.Checked; S.Save(); };
         stack.Controls.Add(Card("Inicialização", w,
-            Full(_chkStartup, "Cria a entrada TufLc3Control na chave Run do usuário atual. Sem serviço nem tarefa agendada."),
+            Full(_chkStartup, "Cria a entrada TufLc3Control na chave Run do usuário atual."),
+            Full(_chkStartupAdmin, "Troca a chave Run por uma tarefa agendada que abre o app elevado no logon, sem perguntar toda vez. O ideal é o app estar em Arquivos de Programas, onde outros programas não conseguem trocar o exe."),
             Full(tglMin, "Abre direto na bandeja, sem mostrar esta janela. Clique duplo no ícone da bandeja abre o painel.")));
 
         _numRefresh = new ModernStepper(50, 10000, S.StaticRefreshMs, 50, 130) { Suffix = " ms" };
@@ -908,7 +925,31 @@ public sealed class MainForm : Form
         _chkOverlayLabel.Checked = S.OverlayShowLabel;
         _segPos.SelectedIndex = S.OverlayPosition switch { OverlayPosition.Top => 0, OverlayPosition.Bottom => 2, _ => 1 };
 
-        try { _chkStartup.Checked = StartupRegistry.IsEnabled(); } catch { }
+        LoadStartup();
+    }
+
+    void LoadStartup()
+    {
+        bool was = _loading;
+        _loading = true;
+        try
+        {
+            _chkStartupAdmin.Checked = StartupTask.IsEnabled();
+            _chkStartup.Checked = _chkStartupAdmin.Checked || StartupRegistry.IsEnabled();
+        }
+        catch { }
+        finally { _loading = was; }
+    }
+
+    /// <summary>Usa a tarefa agendada (elevado) ou a chave Run (normal), nunca as duas.</summary>
+    void SetStartup(bool enabled, bool elevated)
+    {
+        try
+        {
+            if (StartupTask.SetEnabled(enabled && elevated)) StartupRegistry.SetEnabled(enabled && !elevated);
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Inicialização", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        LoadStartup(); // mostra o que ficou valendo (o UAC pode ter sido recusado)
     }
 
     void RefreshStatus()
@@ -940,7 +981,10 @@ public sealed class MainForm : Form
         if (aura != null && _pnlHeaders.Controls.Count != aura.ArgbHeaders) RebuildHeaderChecks();
 
         // lcd
-        string temp = p.TemperatureStatus;
+        string? missing = S.OverlayTemperature ? CpuTemperature.MissingRequirement() : null;
+        _btnTemp.Visible = missing != null;
+        _btnTemp.Text = CpuTemperature.IsDriverInstalled() ? "Reabrir como administrador" : "Baixar o driver PawnIO";
+        string temp = !S.OverlayTemperature ? "" : missing ?? p.TemperatureStatus;
         if (lcd == null) _lblPlayer.Text = _hub.LcdError == "" ? "Procurando o LCD..." : _hub.LcdError;
         else if (p.IsRunning)
             _lblPlayer.Text = $"Exibindo · {Quadros(p.FramesSent)}" + (p.AcksMissed > 0 ? $" ({p.AcksMissed} sem confirmação)" : "") +

@@ -3,6 +3,7 @@ using System.Text;
 using HidSharp;
 using TufLc3Control.Devices;
 using TufLc3Control.Imaging;
+using TufLc3Control.Sensors;
 
 namespace TufLc3Control;
 
@@ -10,6 +11,7 @@ namespace TufLc3Control;
 /// Modo de linha de comando para testes sem interface:
 ///   TufLc3Control --diag [--out log.txt] [--fans MODO R G B [save]] [--lcd-brightness N]
 ///                        [--lcd-image caminho [segundos]] [--make-icon app.ico]
+///   TufLc3Control --diag --cpu-temp [--out log.txt]   (so a temperatura, sem abrir os dispositivos USB)
 /// Escreve o resultado no arquivo indicado (padrao: diag.txt ao lado do exe).
 /// </summary>
 public static class Diagnostics
@@ -33,6 +35,20 @@ public static class Diagnostics
                     IconFactory.SaveIco(args[++i]);
                     Log("icone gravado");
                 }
+            }
+
+            if (args.Contains("--cpu-temp"))
+            {
+                Log("--- temperatura da CPU");
+                Log($"  administrador={Elevation.IsAdministrator} pawnio={CpuTemperature.IsDriverInstalled()}");
+                using var temp = new CpuTemperature();
+                for (int i = 0; i < 5; i++)
+                {
+                    if (i > 0) Thread.Sleep(1100); // a leitura tem cache de 1 s
+                    Log($"  {temp.Read()?.ToString("0.0") ?? "--"} °C ({temp.Status})");
+                }
+                File.WriteAllText(outPath, sb.ToString());
+                return 0;
             }
 
             Log("--- dispositivos HID ASUS");

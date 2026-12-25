@@ -1,14 +1,18 @@
-using System.Security.Principal;
 using LibreHardwareMonitor.Hardware;
+using Microsoft.Win32;
 
 namespace TufLc3Control.Sensors;
 
 /// <summary>
 /// Temperatura da CPU via LibreHardwareMonitorLib. Carregado so quando o overlay e ativado.
-/// Sem privilegios de administrador o driver ring0 nao sobe e a CPU (AMD/Intel) nao expoe o sensor.
+/// Desde a 0.9.5 a biblioteca le os registradores pelo driver PawnIO (antes: WinRing0, hoje marcado como
+/// vulneravel pelo Defender). Precisa do PawnIO instalado e do app como administrador; sem um dos dois o
+/// sensor existe mas devolve 0.
 /// </summary>
 public sealed class CpuTemperature : IDisposable
 {
+    public const string DriverUrl = "https://pawnio.eu/";
+
     Computer? _computer;
     IHardware? _cpu;
     ISensor? _sensor;
@@ -17,17 +21,29 @@ public sealed class CpuTemperature : IDisposable
     float? _value;
 
     public string Status { get; private set; } = "não inicializado";
-    public string SensorName => _sensor?.Name ?? "";
 
-    public static bool IsAdministrator()
+    /// <summary>O driver PawnIO esta instalado? Le o registro a cada chamada, para perceber uma instalacao recente.</summary>
+    public static bool IsDriverInstalled()
     {
+        const string path = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO";
         try
         {
-            using var id = WindowsIdentity.GetCurrent();
-            return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+                using var key = root.OpenSubKey(path);
+                if (key != null) return true;
+            }
         }
-        catch { return false; }
+        catch { }
+        return false;
     }
+
+    /// <summary>O que falta para ler a temperatura, ou null se os requisitos estao atendidos.</summary>
+    public static string? MissingRequirement() =>
+        !IsDriverInstalled() ? "falta o driver PawnIO"
+        : !Elevation.IsAdministrator ? "o app precisa rodar como administrador"
+        : null;
 
     void Init()
     {
@@ -49,11 +65,7 @@ public sealed class CpuTemperature : IDisposable
                        ?? temps[0];
                 break;
             }
-            Status = _sensor != null
-                ? $"sensor: {_cpu!.Name} / {_sensor.Name}"
-                : IsAdministrator()
-                    ? "nenhum sensor de temperatura da CPU encontrado"
-                    : "sem sensor: execute o app como administrador para ler a temperatura";
+            if (_sensor == null) Status = "nenhum sensor de temperatura da CPU encontrado";
         }
         catch (Exception ex)
         {
@@ -67,18 +79,27 @@ public sealed class CpuTemperature : IDisposable
         var now = DateTime.UtcNow;
         if ((now - _lastRead).TotalMilliseconds < 1000) return _value;
         _lastRead = now;
-        if (!_initTried) Init();
+        if (!_initTried)
+        {
+            // so abre os sensores com os requisitos atendidos: instalar o PawnIO com o app aberto passa a funcionar
+            if (MissingRequirement() is { } missing) { Status = missing; return _value = null; }
+            Init();
+        }
         if (_cpu == null || _sensor == null) return _value = null;
         try
         {
             _cpu.Update();
             var v = _sensor.Value;
-            // Sem o driver ring0 (processo sem administrador) o sensor existe mas devolve 0.
-            _value = v.HasValue && v.Value > 0 && v.Value < 150 ? v : null;
-            if (_value == null && !IsAdministrator())
-                Status = $"sensor {_sensor.Name} sem leitura: execute o app como administrador";
+            _value = v is > 0 and < 150 ? v : null;
+            Status = _value != null
+                ? $"{_cpu.Name} / {_sensor.Name}"
+                : $"sensor {_sensor.Name} sem leitura (o driver PawnIO não respondeu)";
         }
-        catch { _value = null; }
+        catch (Exception ex)
+        {
+            _value = null;
+            Status = "erro ao ler o sensor: " + ex.Message;
+        }
         return _value;
     }
 
