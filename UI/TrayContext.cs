@@ -12,7 +12,7 @@ public sealed class TrayContext : ApplicationContext
     readonly ToolStripMenuItem _miLcd, _miMulti;
     bool _exiting;
 
-    public TrayContext(AppSettings settings, bool startMinimized, string? screenshotPath = null)
+    public TrayContext(AppSettings settings, bool startMinimized, string? screenshotPath = null, bool startLcd = false)
     {
         _settings = settings;
         _hub = new DeviceHub(settings);
@@ -46,18 +46,22 @@ public sealed class TrayContext : ApplicationContext
         };
 
         _hub.Changed += () => { try { _form.BeginInvoke(UpdateTooltip); } catch { } };
-        SingleInstance.Listen(() => { try { _form.BeginInvoke(ShowForm); } catch { } });
+        SingleInstance.Listen(
+            () => { try { _form.BeginInvoke(ShowForm); } catch { } },
+            () => { try { _form.BeginInvoke(ExitApp); } catch { } });
 
         if (!startMinimized) ShowForm();
         if (screenshotPath != null) _form.ScheduleScreenshots(screenshotPath, ExitApp);
 
         RunBackground(() =>
         {
+            // o instalador pode recriar a chave Run numa atualizacao; com a tarefa agendada ela sobra
+            if (StartupTask.IsEnabled()) StartupRegistry.SetEnabled(false);
             _hub.ConnectMissing();
             // so o modo de fans escolhido age ao abrir: efeito do controlador ou multicor
             if (_settings.FanUseMulti == true) { if (_settings.MultiAutoStart) _hub.StartMultiFans(); }
             else if (_settings.FansAutoApply) _hub.ApplyFans(false);
-            if (_settings.LcdAutoStart) _hub.StartLcd();
+            if (_settings.LcdAutoStart || startLcd) _hub.StartLcd();
         });
     }
 
@@ -103,6 +107,17 @@ public sealed class TrayContext : ApplicationContext
         var old = _tray.Icon;
         _tray.Icon = IconFactory.CreateTrayIcon(c);
         old?.Dispose();
+    }
+
+    /// <summary>Troca esta instancia por uma elevada. Se o usuario recusar o UAC, nada muda.</summary>
+    public void RestartElevated()
+    {
+        var args = new List<string> { "--show", "--restarted" };
+        if (_hub.Player.IsRunning) args.Add("--start-lcd");
+        if (Log.Enabled) args.Add("--log");
+        if (AppSettings.OverridePath != null) args.AddRange(new[] { "--settings", Path.GetFullPath(AppSettings.OverridePath) });
+        using var p = Elevation.StartSelf(args.ToArray());
+        if (p != null) ExitApp();
     }
 
     public void ExitApp()

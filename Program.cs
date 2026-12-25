@@ -10,11 +10,20 @@ static class Program
         if (args.Length > 0 && args[0] == "--diag")
             return Diagnostics.Run(args.Skip(1).ToArray());
 
-        using var mutex = new Mutex(true, @"Local\TufLc3Control-single-instance", out bool first);
-        if (!first)
+        if (args.Length == 3 && args[0] == "--startup-task") return StartupTask.RunElevated(args[1..]);
+        if (args.Contains("--quit")) { SingleInstance.SignalQuit(); return 0; }
+        if (args.Contains("--uninstall"))
         {
-            // Ja existe uma instancia: pede para ela mostrar a janela.
-            SingleInstance.SignalShow();
+            SingleInstance.SignalQuit();
+            try { StartupTask.SetEnabled(false); return 0; } catch { return 1; }
+        }
+
+        // --restarted: aberto por outra instancia que esta saindo (reabrir como administrador)
+        using var mutex = SingleInstance.Acquire(args.Contains("--restarted") ? 15000 : 0);
+        if (mutex == null)
+        {
+            // Ja existe uma instancia: pede para ela mostrar a janela (menos no inicio automatico com o Windows).
+            if (!args.Contains("--minimized")) SingleInstance.SignalShow();
             return 0;
         }
 
@@ -29,7 +38,7 @@ static class Program
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--screenshot") shot = args[i + 1];
         AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteCrash(e.ExceptionObject);
         Application.ThreadException += (_, e) => WriteCrash(e.Exception);
-        try { Application.Run(new TrayContext(settings, minimized && shot == null, shot)); }
+        try { Application.Run(new TrayContext(settings, minimized && shot == null, shot, args.Contains("--start-lcd"))); }
         catch (Exception ex) { WriteCrash(ex); throw; }
         return 0;
     }
